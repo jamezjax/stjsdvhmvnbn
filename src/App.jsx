@@ -27,6 +27,7 @@ export default function App() {
   const {
     gameState,
     countdown,
+    nextTryAutoCountdown,
     nextRoundCountdown,
     currentTry,
     triesHistory,
@@ -40,6 +41,7 @@ export default function App() {
     streak,
     winPercentage,
     startNewRound,
+    proceedToNextTry,
     resetAllStats
   } = useGameEngine({
     latestGestureRef,
@@ -69,7 +71,7 @@ export default function App() {
             ROCK PAPER SCISSORS
           </h1>
           <p className="text-xs sm:text-sm font-semibold tracking-widest text-sky-400/90 uppercase mt-1">
-            COMPLETE 3 TRIES — OFFICIAL ROUND RESULT PUBLISHED
+            3 TRIES PER ROUND — FINAL SCORE PUBLISHED
           </p>
         </header>
 
@@ -118,6 +120,7 @@ export default function App() {
         <GameControls
           gameState={gameState}
           countdown={countdown}
+          nextTryAutoCountdown={nextTryAutoCountdown}
           nextRoundCountdown={nextRoundCountdown}
           currentTry={currentTry}
           tryResult={tryResult}
@@ -126,6 +129,7 @@ export default function App() {
           publishedSummary={publishedSummary}
           cameraActive={cameraActive}
           onStartNewRound={startNewRound}
+          onProceedToNextTry={proceedToNextTry}
           onResetAllStats={resetAllStats}
         />
 

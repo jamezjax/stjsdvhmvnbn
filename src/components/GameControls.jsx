@@ -1,10 +1,11 @@
 import React from 'react';
-import { Play, RotateCcw, Zap, Trophy, ShieldAlert, Award, Hand, Clock, CheckCircle2 } from 'lucide-react';
+import { Play, RotateCcw, Zap, Trophy, ShieldAlert, Award, Hand, Clock, CheckCircle2, ChevronRight } from 'lucide-react';
 import { GestureIcon } from './GestureIcon';
 
 export function GameControls({
   gameState,
   countdown,
+  nextTryAutoCountdown,
   nextRoundCountdown,
   currentTry,
   tryResult,
@@ -13,6 +14,7 @@ export function GameControls({
   publishedSummary,
   cameraActive,
   onStartNewRound,
+  onProceedToNextTry,
   onResetAllStats
 }) {
   const isPlaying = gameState === 'playing';
@@ -40,43 +42,56 @@ export function GameControls({
         </div>
       )}
 
-      {/* 2. Brief Try Result between consecutive tries */}
+      {/* 2. Try Result Card with explicit NEXT TRY Button Option */}
       {isTryReveal && tryResult && (
-        <div className="mb-4 animate-scale-up text-center">
-          <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1">
+        <div className="mb-5 animate-scale-up text-center w-full max-w-md p-4 rounded-2xl glass-card border border-white/10 bg-slate-900/80 shadow-xl">
+          <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">
             Try {currentTry} of 3 Result:
           </div>
+
           {tryResult === 'win' && (
-            <div className="px-5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold text-lg">
+            <div className="px-5 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold text-lg mb-3">
               ✨ You Won Try {currentTry}!
             </div>
           )}
           {tryResult === 'lose' && (
-            <div className="px-5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-300 font-bold text-lg">
+            <div className="px-5 py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-300 font-bold text-lg mb-3">
               🤖 Bot Won Try {currentTry}
             </div>
           )}
           {tryResult === 'draw' && (
-            <div className="px-5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-bold text-lg">
+            <div className="px-5 py-2.5 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-bold text-lg mb-3">
               🤝 Try {currentTry} is a Draw!
             </div>
           )}
           {tryResult === 'invalid' && (
-            <div className="px-5 py-2 rounded-xl bg-slate-800/80 border border-slate-600 text-slate-300 font-semibold text-sm">
-              ⚠️ Hand not detected. Make sure hand is in frame!
+            <div className="px-5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-600 text-slate-300 font-semibold text-sm mb-3">
+              ⚠️ Hand not detected in frame!
             </div>
           )}
+
+          {/* Prominent Next Try Button Option */}
+          <button
+            onClick={onProceedToNextTry}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-600 hover:from-sky-400 hover:to-purple-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-indigo-500/30 flex items-center justify-center space-x-2 transition-all transform hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <span>START NEXT TRY ({currentTry + 1} OF 3)</span>
+            <ChevronRight className="w-4 h-4" />
+            <span className="text-xs bg-black/30 px-2 py-0.5 rounded-full font-mono">
+              Auto in {nextTryAutoCountdown}s
+            </span>
+          </button>
         </div>
       )}
 
-      {/* 3. OFFICIAL PUBLISHED RESULT (Guaranteed 3 Tries Completed) */}
+      {/* 3. Final Published Result (Published after all 3 tries finish) */}
       {isRoundOver && publishedSummary && (
         <div className="mb-6 animate-scale-up w-full text-center">
           <div className="p-5 rounded-2xl glass-card border-2 border-sky-400/50 shadow-2xl bg-slate-900/90 backdrop-blur-lg flex flex-col items-center">
             {/* Header Badge */}
             <div className="flex items-center space-x-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-bold uppercase tracking-wider mb-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>3 OF 3 TRIES COMPLETED — OFFICIAL RESULT PUBLISHED</span>
+              <span>ALL 3 TRIES FINISHED — OFFICIAL FINAL RESULT</span>
             </div>
 
             {/* Winner Announcement */}
@@ -118,7 +133,7 @@ export function GameControls({
               Final Score: <span className="text-sky-400">Player {publishedSummary.playerWins}</span> — <span className="text-indigo-400">{publishedSummary.botWins} Bot</span> ({publishedSummary.draws} draw{publishedSummary.draws !== 1 ? 's' : ''})
             </div>
 
-            {/* Complete 3-Try Published Breakdown */}
+            {/* Complete 3-Try Breakdown */}
             <div className="w-full grid grid-cols-3 gap-3 mb-4">
               {publishedSummary.tries.map((t) => (
                 <div
@@ -152,45 +167,47 @@ export function GameControls({
             {/* Next Round Timer Notice */}
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-slate-950/80 border border-white/5 text-xs text-slate-300">
               <Clock className="w-3.5 h-3.5 text-sky-400" />
-              <span>Next 3-try round starting automatically in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
+              <span>Next 3-try round starting in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Action Buttons */}
-      <div className="flex flex-wrap items-center justify-center gap-4">
-        <button
-          onClick={onStartNewRound}
-          disabled={isPlaying || isTryReveal}
-          className={`px-8 py-3.5 rounded-xl font-bold text-base transition-all transform flex items-center space-x-2.5 shadow-xl ${
-            isPlaying || isTryReveal
-              ? 'opacity-50 cursor-not-allowed bg-slate-800 text-slate-400'
-              : 'bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-600 hover:from-sky-400 hover:via-indigo-400 hover:to-purple-500 text-white hover:scale-105 active:scale-95 shadow-indigo-500/30'
-          }`}
-        >
-          {isRoundOver ? (
-            <>
-              <Zap className="w-5 h-5 text-amber-300" />
-              <span>START NEXT ROUND NOW (OR WAIT {nextRoundCountdown}s)</span>
-            </>
-          ) : (
-            <>
-              <Play className="w-5 h-5 fill-current" />
-              <span>{cameraActive ? 'START 3-TRY ROUND' : 'START GAME WITH CAMERA'}</span>
-            </>
-          )}
-        </button>
+      {/* Main Buttons Bar */}
+      {!isTryReveal && (
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <button
+            onClick={onStartNewRound}
+            disabled={isPlaying}
+            className={`px-8 py-3.5 rounded-xl font-bold text-base transition-all transform flex items-center space-x-2.5 shadow-xl ${
+              isPlaying
+                ? 'opacity-50 cursor-not-allowed bg-slate-800 text-slate-400'
+                : 'bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-600 hover:from-sky-400 hover:via-indigo-400 hover:to-purple-500 text-white hover:scale-105 active:scale-95 shadow-indigo-500/30'
+            }`}
+          >
+            {isRoundOver ? (
+              <>
+                <Zap className="w-5 h-5 text-amber-300" />
+                <span>START NEXT ROUND NOW</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-5 h-5 fill-current" />
+                <span>{cameraActive ? 'START 3-TRY ROUND' : 'START GAME WITH CAMERA'}</span>
+              </>
+            )}
+          </button>
 
-        <button
-          onClick={onResetAllStats}
-          title="Reset Scores"
-          className="p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-white border border-white/10 transition-all active:scale-95 shadow-md flex items-center space-x-2"
-        >
-          <RotateCcw className="w-5 h-5" />
-          <span className="text-xs font-semibold uppercase">Reset</span>
-        </button>
-      </div>
+          <button
+            onClick={onResetAllStats}
+            title="Reset Scores"
+            className="p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-white border border-white/10 transition-all active:scale-95 shadow-md flex items-center space-x-2"
+          >
+            <RotateCcw className="w-5 h-5" />
+            <span className="text-xs font-semibold uppercase">Reset</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
