@@ -5,6 +5,7 @@ export function GameControls({
   gameState,
   countdown,
   readyCountdown,
+  nextRoundCountdown,
   currentTry,
   tryResult,
   roundWinner,
@@ -60,7 +61,7 @@ export function GameControls({
         </div>
       )}
 
-      {/* 3. BRIEF TRY RESULT between consecutive tries */}
+      {/* 3. BRIEF TRY RESULT between consecutive tries (Clean status without pointing text) */}
       {isTryReveal && tryResult && (
         <div className="mb-4 animate-scale-up text-center">
           <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1">
@@ -68,17 +69,17 @@ export function GameControls({
           </div>
           {tryResult === 'win' && (
             <div className="px-5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold text-lg">
-              ✨ Point to Player! (Preparing next try...)
+              ✨ You Won This Try!
             </div>
           )}
           {tryResult === 'lose' && (
             <div className="px-5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-300 font-bold text-lg">
-              🤖 Point to Cyber Bot! (Preparing next try...)
+              🤖 Bot Won This Try
             </div>
           )}
           {tryResult === 'draw' && (
             <div className="px-5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-bold text-lg">
-              🤝 Try is a Draw! (Preparing next try...)
+              🤝 Try is a Draw!
             </div>
           )}
           {tryResult === 'invalid' && (
@@ -89,7 +90,7 @@ export function GameControls({
         </div>
       )}
 
-      {/* 4. FINAL ROUND WINNER ANNOUNCEMENT (After 3 Tries) */}
+      {/* 4. FINAL ROUND WINNER ANNOUNCEMENT with Auto Next Round Countdown */}
       {isRoundOver && (
         <div className="mb-6 animate-scale-up w-full text-center">
           {roundWinner === 'player' && (
@@ -100,9 +101,13 @@ export function GameControls({
               <h3 className="text-2xl font-black text-white tracking-wider mb-1">
                 YOU WON THE ROUND! 🎉
               </h3>
-              <p className="text-emerald-300 font-mono font-bold text-sm">
+              <p className="text-emerald-300 font-mono font-bold text-sm mb-3">
                 Final Score: Player {currentRoundScore.player} — {currentRoundScore.bot} Bot
               </p>
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 text-xs text-slate-300">
+                <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Next round starting automatically in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
+              </div>
             </div>
           )}
 
@@ -112,11 +117,15 @@ export function GameControls({
                 <ShieldAlert className="w-7 h-7" />
               </div>
               <h3 className="text-2xl font-black text-white tracking-wider mb-1">
-                CYBER BOT WON THE ROUND!
+                BOT WON THE ROUND!
               </h3>
-              <p className="text-rose-300 font-mono font-bold text-sm">
+              <p className="text-rose-300 font-mono font-bold text-sm mb-3">
                 Final Score: Bot {currentRoundScore.bot} — {currentRoundScore.player} Player
               </p>
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 text-xs text-slate-300">
+                <Clock className="w-3.5 h-3.5 text-rose-400" />
+                <span>Next round starting automatically in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
+              </div>
             </div>
           )}
 
@@ -128,9 +137,13 @@ export function GameControls({
               <h3 className="text-2xl font-black text-white tracking-wider mb-1">
                 ROUND ENDED IN A DRAW! 🤝
               </h3>
-              <p className="text-amber-300 font-mono font-bold text-sm">
+              <p className="text-amber-300 font-mono font-bold text-sm mb-3">
                 Final Score: {currentRoundScore.player} — {currentRoundScore.bot}
               </p>
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 text-xs text-slate-300">
+                <Clock className="w-3.5 h-3.5 text-amber-400" />
+                <span>Next round starting automatically in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
+              </div>
             </div>
           )}
         </div>
@@ -150,7 +163,7 @@ export function GameControls({
           {isRoundOver ? (
             <>
               <Zap className="w-5 h-5 text-amber-300" />
-              <span>PLAY NEXT ROUND (3 TRIES)</span>
+              <span>START NOW (OR WAIT {nextRoundCountdown}s)</span>
             </>
           ) : (
             <>

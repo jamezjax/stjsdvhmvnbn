@@ -28,6 +28,7 @@ export default function App() {
     gameState,
     countdown,
     readyCountdown,
+    nextRoundCountdown,
     currentTry,
     triesHistory,
     currentRoundScore,
@@ -68,7 +69,7 @@ export default function App() {
             ROCK PAPER SCISSORS
           </h1>
           <p className="text-xs sm:text-sm font-semibold tracking-widest text-sky-400/90 uppercase mt-1">
-            1 ROUND = 3 CONSECUTIVE TRIES (WITH 3S GET READY COUNTDOWN)
+            CONTINUOUS 3-TRY ROUNDS (AUTOMATIC PROGRESSION)
           </p>
         </header>
 
@@ -118,6 +119,7 @@ export default function App() {
           gameState={gameState}
           countdown={countdown}
           readyCountdown={readyCountdown}
+          nextRoundCountdown={nextRoundCountdown}
           currentTry={currentTry}
           tryResult={tryResult}
           roundWinner={roundWinner}

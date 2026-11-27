@@ -33,6 +33,7 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
   const [gameState, setGameState] = useState(GAME_STATES.IDLE);
   const [countdown, setCountdown] = useState(3);
   const [readyCountdown, setReadyCountdown] = useState(3);
+  const [nextRoundCountdown, setNextRoundCountdown] = useState(4);
   
   // Try tracking (1, 2, 3)
   const [currentTry, setCurrentTry] = useState(1);
@@ -56,6 +57,7 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
   const [streak, setStreak] = useState(0);
 
   const timerRef = useRef(null);
+  const autoNextTimerRef = useRef(null);
 
   // Confetti helper
   const triggerConfetti = useCallback(() => {
@@ -84,6 +86,9 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
   const startNewRound = useCallback(async () => {
     if (!cameraActive) {
       await startCamera();
+    }
+    if (autoNextTimerRef.current) {
+      clearTimeout(autoNextTimerRef.current);
     }
     setTriesHistory([]);
     setCurrentTry(1);
@@ -186,9 +191,10 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
               roundsDrawn: winner === 'draw' ? prev.roundsDrawn + 1 : prev.roundsDrawn
             }));
 
+            setNextRoundCountdown(4);
             setGameState(GAME_STATES.ROUND_OVER);
           }
-        }, 1800);
+        }, 1600);
       }
     }
 
@@ -199,7 +205,30 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     };
   }, [gameState, countdown, currentTry, triesHistory, latestGestureRef, getRandomBotChoice, triggerConfetti]);
 
+  // Automatic transition to next round after round is over
+  useEffect(() => {
+    if (gameState === GAME_STATES.ROUND_OVER) {
+      if (nextRoundCountdown > 0) {
+        autoNextTimerRef.current = setTimeout(() => {
+          setNextRoundCountdown(prev => prev - 1);
+        }, 1000);
+      } else {
+        // Automatically start the next 3-try round!
+        startNewRound();
+      }
+    }
+
+    return () => {
+      if (autoNextTimerRef.current) {
+        clearTimeout(autoNextTimerRef.current);
+      }
+    };
+  }, [gameState, nextRoundCountdown, startNewRound]);
+
   const resetAllStats = useCallback(() => {
+    if (autoNextTimerRef.current) {
+      clearTimeout(autoNextTimerRef.current);
+    }
     setRoundStats({
       roundsPlayed: 0,
       roundsWonByPlayer: 0,
@@ -216,6 +245,7 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     setRoundWinner(null);
     setReadyCountdown(3);
     setCountdown(3);
+    setNextRoundCountdown(4);
   }, []);
 
   const winPercentage = roundStats.roundsPlayed > 0
@@ -226,6 +256,7 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     gameState,
     countdown,
     readyCountdown,
+    nextRoundCountdown,
     currentTry,
     triesHistory,
     currentRoundScore,
