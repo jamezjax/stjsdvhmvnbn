@@ -5,8 +5,7 @@ import { Scoreboard } from './components/Scoreboard';
 import { GameControls } from './components/GameControls';
 import { useHandTracker } from './hooks/useHandTracker';
 import { useGameEngine } from './hooks/useGameEngine';
-import { Hand, Sparkles, HelpCircle } from 'lucide-react';
-import { GESTURES } from './utils/gestureClassifier';
+import { Sparkles } from 'lucide-react';
 
 export default function App() {
   const {
@@ -21,21 +20,25 @@ export default function App() {
     startCamera,
     stopCamera
   } = useHandTracker({
-    minConfidence: 0.65,
-    stableFrames: 4
+    minConfidence: 0.55,
+    stableFrames: 3
   });
 
   const {
     gameState,
     countdown,
+    currentTry,
+    triesHistory,
+    currentRoundScore,
     playerGesture,
     botGesture,
-    roundResult,
-    scores,
+    tryResult,
+    roundWinner,
+    roundStats,
     streak,
     winPercentage,
-    startRound,
-    resetScoreboard
+    startNewRound,
+    resetAllStats
   } = useGameEngine({
     latestGestureRef,
     cameraActive,
@@ -54,24 +57,28 @@ export default function App() {
       {/* Main Container */}
       <div className="relative z-10 w-full max-w-6xl px-4 py-8 flex flex-col flex-1">
         {/* Header */}
-        <header className="text-center mb-8">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold uppercase tracking-wider mb-3">
+        <header className="text-center mb-6">
+          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold uppercase tracking-wider mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Computer Vision Engine</span>
+            <span>AI Real-Time Hand Gesture Vision</span>
           </div>
 
           <h1 className="text-4xl sm:text-6xl font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-sky-400">
             ROCK PAPER SCISSORS
           </h1>
-          <p className="text-sm sm:text-base font-semibold tracking-widest text-sky-400/90 uppercase mt-2">
-            PLAY WITH YOUR HANDS
+          <p className="text-xs sm:text-sm font-semibold tracking-widest text-sky-400/90 uppercase mt-1">
+            1 ROUND = 3 CONSECUTIVE TRIES (BEST SCORE WINS)
           </p>
         </header>
 
-        {/* Scoreboard */}
+        {/* Scoreboard with 3-Try Tracker */}
         <div className="mb-6">
           <Scoreboard
-            scores={scores}
+            roundStats={roundStats}
+            currentRoundScore={currentRoundScore}
+            triesHistory={triesHistory}
+            currentTry={currentTry}
+            gameState={gameState}
             streak={streak}
             winPercentage={winPercentage}
           />
@@ -89,7 +96,7 @@ export default function App() {
               isLoading={isLoading}
               handDetected={handDetected}
               gestureData={gestureData}
-              isLocking={gameState === 'locking' || gameState === 'reveal'}
+              isLocking={gameState === 'try_reveal' || gameState === 'round_over'}
               lockedGesture={playerGesture}
               onStartCamera={startCamera}
             />
@@ -99,21 +106,23 @@ export default function App() {
           <div className="h-full min-h-[360px]">
             <OpponentCard
               botGesture={botGesture}
-              gameState={gameState}
-              roundResult={roundResult}
+              gameState={gameState === 'try_reveal' || gameState === 'round_over' ? 'reveal' : gameState}
+              roundResult={tryResult}
             />
           </div>
         </div>
 
-        {/* Game Action Controls & Countdown */}
+        {/* Game Action Controls & 3-Try Sequence State */}
         <GameControls
           gameState={gameState}
           countdown={countdown}
-          roundResult={roundResult}
+          currentTry={currentTry}
+          tryResult={tryResult}
+          roundWinner={roundWinner}
+          currentRoundScore={currentRoundScore}
           cameraActive={cameraActive}
-          handDetected={handDetected}
-          onStartRound={startRound}
-          onResetScoreboard={resetScoreboard}
+          onStartNewRound={startNewRound}
+          onResetAllStats={resetAllStats}
         />
 
         {/* Gesture Guide Cards */}
@@ -122,7 +131,7 @@ export default function App() {
             <span className="text-3xl">✊</span>
             <div>
               <div className="text-xs font-bold text-white uppercase tracking-wider">Rock</div>
-              <div className="text-[11px] text-slate-400">All fingers folded into a fist. Beats Scissors.</div>
+              <div className="text-[11px] text-slate-400">All fingers curled in a fist. Beats Scissors.</div>
             </div>
           </div>
 
@@ -130,7 +139,7 @@ export default function App() {
             <span className="text-3xl">✋</span>
             <div>
               <div className="text-xs font-bold text-white uppercase tracking-wider">Paper</div>
-              <div className="text-[11px] text-slate-400">All 5 fingers extended flat. Beats Rock.</div>
+              <div className="text-[11px] text-slate-400">All 5 fingers extended open. Beats Rock.</div>
             </div>
           </div>
 
@@ -138,7 +147,7 @@ export default function App() {
             <span className="text-3xl">✌️</span>
             <div>
               <div className="text-xs font-bold text-white uppercase tracking-wider">Scissors</div>
-              <div className="text-[11px] text-slate-400">Index & middle extended, others folded. Beats Paper.</div>
+              <div className="text-[11px] text-slate-400">Index & middle extended. Beats Paper.</div>
             </div>
           </div>
         </div>
@@ -146,7 +155,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="relative z-10 w-full py-4 text-center border-t border-white/5 text-xs text-slate-500">
-        <span>Hand tracking powered by Google MediaPipe Vision. Zero button clicks required.</span>
+        <span>Hand tracking powered by Google MediaPipe Vision. Complete 3 consecutive tries per round.</span>
       </footer>
     </div>
   );

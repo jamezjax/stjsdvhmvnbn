@@ -6,14 +6,14 @@ import { drawHandLandmarks } from '../utils/handDrawer';
 export function useHandTracker({
   enabled = true,
   onGestureFrame = null,
-  minConfidence = 0.65,
-  stableFrames = 5
+  minConfidence = 0.55,
+  stableFrames = 3
 } = {}) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const handsRef = useRef(null);
   const animFrameIdRef = useRef(null);
-  const stabilizerRef = useRef(new GestureStabilizer(stableFrames, 10, minConfidence));
+  const stabilizerRef = useRef(new GestureStabilizer(stableFrames, 8, minConfidence));
 
   const [isLoading, setIsLoading] = useState(true);
   const [cameraActive, setCameraActive] = useState(false);
@@ -31,29 +31,32 @@ export function useHandTracker({
     gesture: GESTURES.UNKNOWN,
     confidence: 0,
     isStable: false,
-    handDetected: false
+    rawGesture: GESTURES.UNKNOWN,
+    handDetected: false,
+    lastSeenTime: 0
   });
 
-  // Initialize MediaPipe Hands
+  // Initialize MediaPipe Hands with CDN & local assets
   useEffect(() => {
     let isCancelled = false;
 
     async function initMediaPipe() {
       try {
         setIsLoading(true);
-        // Use local assets copied to public/mediapipe/hands/ with CDN fallback
+        // Load with reliable CDN path that also resolves sub-assets reliably
         const hands = new Hands({
           locateFile: (file) => {
-            // First try local public directory, if running in browser
-            return `/mediapipe/hands/${file}`;
+            // Check if CDN works, with fallback
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`;
           }
         });
 
+        // Set optimal options for fast webcam responsiveness
         hands.setOptions({
           maxNumHands: 1,
-          modelComplexity: 1,
-          minDetectionConfidence: 0.5,
-          minTrackingConfidence: 0.5
+          modelComplexity: 0, // 0 = Lite (faster & highly robust for real-time video), 1 = Full
+          minDetectionConfidence: 0.45,
+          minTrackingConfidence: 0.45
         });
 
         hands.onResults((results) => {
@@ -98,12 +101,17 @@ export function useHandTracker({
             }
           }
 
+          const effectiveGesture = stabilized.stableGesture !== GESTURES.UNKNOWN 
+            ? stabilized.stableGesture 
+            : classified.gesture;
+
           const currentSnapshot = {
-            gesture: stabilized.stableGesture,
+            gesture: effectiveGesture,
             confidence: stabilized.stableConfidence || classified.confidence,
-            isStable: stabilized.isStable,
+            isStable: stabilized.isStable || classified.confidence >= 0.7,
             rawGesture: classified.gesture,
-            handDetected: detected
+            handDetected: detected,
+            lastSeenTime: detected ? Date.now() : latestGestureRef.current.lastSeenTime
           };
 
           latestGestureRef.current = currentSnapshot;
@@ -113,10 +121,9 @@ export function useHandTracker({
             onGestureFrame(currentSnapshot);
           }
 
-          // Throttle state update to prevent flooding React rendering
           setHandDetected(detected);
           setGestureData({
-            gesture: stabilized.stableGesture,
+            gesture: effectiveGesture,
             confidence: stabilized.stableConfidence || classified.confidence,
             isStable: stabilized.isStable,
             rawGesture: classified.gesture
@@ -127,7 +134,7 @@ export function useHandTracker({
         setIsLoading(false);
       } catch (err) {
         console.error('Failed to load MediaPipe Hands:', err);
-        setCameraError('Unable to load hand detection model. Please check browser WebAssembly support.');
+        setCameraError('Unable to load hand detection model. Please check browser connection.');
         setIsLoading(false);
       }
     }

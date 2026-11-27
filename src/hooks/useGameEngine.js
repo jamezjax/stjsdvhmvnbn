@@ -3,12 +3,10 @@ import confetti from 'canvas-confetti';
 import { GESTURES } from '../utils/gestureClassifier';
 
 export const GAME_STATES = {
-  IDLE: 'idle',           // Waiting for player to start
-  STARTING: 'starting',   // Camera initializing / waiting for hand
-  COUNTDOWN: 'countdown', // 3, 2, 1
-  LOCKING: 'locking',     // Freezing gesture
-  REVEAL: 'reveal',       // Showing player vs bot result
-  GAME_OVER: 'game_over'
+  IDLE: 'idle',                 // Waiting for player to click Start Match
+  COUNTDOWN: 'countdown',       // 3, 2, 1 countdown for current try
+  TRY_REVEAL: 'try_reveal',     // Brief pause showing result of try (1 of 3)
+  ROUND_OVER: 'round_over'      // All 3 tries complete, showing final round winner
 };
 
 export const CHOICES = [GESTURES.ROCK, GESTURES.PAPER, GESTURES.SCISSORS];
@@ -33,109 +31,141 @@ export function determineWinner(playerChoice, botChoice) {
 export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
   const [gameState, setGameState] = useState(GAME_STATES.IDLE);
   const [countdown, setCountdown] = useState(3);
+  
+  // Try tracking (1, 2, 3)
+  const [currentTry, setCurrentTry] = useState(1);
+  const [triesHistory, setTriesHistory] = useState([]); // Array of { tryNumber, playerGesture, botGesture, result }
+  
+  // Current try displays
   const [playerGesture, setPlayerGesture] = useState(null);
   const [botGesture, setBotGesture] = useState(null);
-  const [roundResult, setRoundResult] = useState(null); // 'win' | 'lose' | 'draw' | 'invalid'
-  const [streak, setStreak] = useState(0);
+  const [tryResult, setTryResult] = useState(null);
 
-  // Scoreboard
-  const [scores, setScores] = useState({
-    player: 0,
-    bot: 0,
-    draws: 0,
-    rounds: 0
+  // Overall Match / Rounds Scoreboard
+  const [roundStats, setRoundStats] = useState({
+    roundsPlayed: 0,
+    roundsWonByPlayer: 0,
+    roundsWonByBot: 0,
+    roundsDrawn: 0
   });
+
+  // Final outcome of the 3-try round: 'player' | 'bot' | 'draw'
+  const [roundWinner, setRoundWinner] = useState(null);
+  const [streak, setStreak] = useState(0);
 
   const timerRef = useRef(null);
 
-  // Trigger celebration confetti on victory
+  // Confetti helper
   const triggerConfetti = useCallback(() => {
     try {
       confetti({
-        particleCount: 80,
-        spread: 70,
+        particleCount: 90,
+        spread: 80,
         origin: { y: 0.6 },
         colors: ['#10b981', '#38bdf8', '#818cf8', '#fbbf24']
       });
-    } catch (e) {
-      // Ignore confetti issues if canvas fails
-    }
+    } catch (e) {}
   }, []);
 
-  // Computer choice generator with slight pseudo-random balance
   const getRandomBotChoice = useCallback(() => {
-    const randomIndex = Math.floor(Math.random() * CHOICES.length);
-    return CHOICES[randomIndex];
+    return CHOICES[Math.floor(Math.random() * CHOICES.length)];
   }, []);
 
-  // Start new round
-  const startRound = useCallback(async () => {
+  // Calculate current tries score (e.g. Player 2 - Bot 1)
+  const currentRoundScore = {
+    player: triesHistory.filter(t => t.result === 'win').length,
+    bot: triesHistory.filter(t => t.result === 'lose').length,
+    draws: triesHistory.filter(t => t.result === 'draw' || t.result === 'invalid').length
+  };
+
+  // Start a new 3-try round
+  const startNewRound = useCallback(async () => {
     if (!cameraActive) {
       await startCamera();
     }
-
+    setTriesHistory([]);
+    setCurrentTry(1);
     setPlayerGesture(null);
     setBotGesture(null);
-    setRoundResult(null);
+    setTryResult(null);
+    setRoundWinner(null);
     setCountdown(3);
     setGameState(GAME_STATES.COUNTDOWN);
   }, [cameraActive, startCamera]);
 
-  // Countdown and capture logic
+  // Main countdown and sequence loop
   useEffect(() => {
     if (gameState === GAME_STATES.COUNTDOWN) {
       if (countdown > 0) {
         timerRef.current = setTimeout(() => {
-          setCountdown((prev) => prev - 1);
+          setCountdown(prev => prev - 1);
         }, 1000);
       } else {
-        // Countdown reached 0 -> Lock gesture
-        setGameState(GAME_STATES.LOCKING);
-
-        // Capture gesture from latest verified frame
+        // Countdown reached 0: Capture gesture for this try
         const currentData = latestGestureRef.current || {};
-        let finalPlayerGesture = currentData.gesture;
+        let finalPlayer = currentData.gesture;
 
-        // If stableGesture was unknown at that exact millisecond, fallback to raw gesture if valid
-        if (
-          (!finalPlayerGesture || finalPlayerGesture === GESTURES.UNKNOWN) &&
-          currentData.rawGesture &&
-          currentData.rawGesture !== GESTURES.UNKNOWN
-        ) {
-          finalPlayerGesture = currentData.rawGesture;
+        // Fallback to raw gesture if available
+        if ((!finalPlayer || finalPlayer === GESTURES.UNKNOWN) && currentData.rawGesture && currentData.rawGesture !== GESTURES.UNKNOWN) {
+          finalPlayer = currentData.rawGesture;
         }
 
-        const chosenBotGesture = getRandomBotChoice();
+        const chosenBot = getRandomBotChoice();
+        const outcome = determineWinner(finalPlayer, chosenBot);
 
-        setPlayerGesture(finalPlayerGesture || GESTURES.UNKNOWN);
-        setBotGesture(chosenBotGesture);
+        setPlayerGesture(finalPlayer || GESTURES.UNKNOWN);
+        setBotGesture(chosenBot);
+        setTryResult(outcome);
 
-        // Short reveal delay (350ms) for punchy animation sync
-        setTimeout(() => {
-          const outcome = determineWinner(finalPlayerGesture, chosenBotGesture);
-          setRoundResult(outcome);
-          setGameState(GAME_STATES.REVEAL);
+        const newTryRecord = {
+          tryNumber: currentTry,
+          playerGesture: finalPlayer || GESTURES.UNKNOWN,
+          botGesture: chosenBot,
+          result: outcome
+        };
 
-          // Update scoreboard
-          setScores((prev) => {
-            const nextPlayer = outcome === 'win' ? prev.player + 1 : prev.player;
-            const nextBot = outcome === 'lose' ? prev.bot + 1 : prev.bot;
-            const nextDraws = outcome === 'draw' ? prev.draws + 1 : prev.draws;
-            return {
-              player: nextPlayer,
-              bot: nextBot,
-              draws: nextDraws,
-              rounds: prev.rounds + 1
-            };
-          });
+        const updatedHistory = [...triesHistory, newTryRecord];
+        setTriesHistory(updatedHistory);
+        setGameState(GAME_STATES.TRY_REVEAL);
 
-          if (outcome === 'win') {
-            setStreak((prev) => prev + 1);
-            triggerConfetti();
-          } else if (outcome === 'lose') {
-            setStreak(0);
+        // Check if this was Try 3 or if more tries remain
+        timerRef.current = setTimeout(() => {
+          if (currentTry < 3) {
+            // Proceed automatically to next try
+            setCurrentTry(prev => prev + 1);
+            setPlayerGesture(null);
+            setBotGesture(null);
+            setTryResult(null);
+            setCountdown(3);
+            setGameState(GAME_STATES.COUNTDOWN);
+          } else {
+            // All 3 tries complete! Determine overall round winner
+            const pWins = updatedHistory.filter(t => t.result === 'win').length;
+            const bWins = updatedHistory.filter(t => t.result === 'lose').length;
+
+            let winner = 'draw';
+            if (pWins > bWins) {
+              winner = 'player';
+              triggerConfetti();
+              setStreak(s => s + 1);
+            } else if (bWins > pWins) {
+              winner = 'bot';
+              setStreak(0);
+            } else {
+              winner = 'draw';
+            }
+
+            setRoundWinner(winner);
+            setRoundStats(prev => ({
+              roundsPlayed: prev.roundsPlayed + 1,
+              roundsWonByPlayer: winner === 'player' ? prev.roundsWonByPlayer + 1 : prev.roundsWonByPlayer,
+              roundsWonByBot: winner === 'bot' ? prev.roundsWonByBot + 1 : prev.roundsWonByBot,
+              roundsDrawn: winner === 'draw' ? prev.roundsDrawn + 1 : prev.roundsDrawn
+            }));
+
+            setGameState(GAME_STATES.ROUND_OVER);
           }
-        }, 400);
+        }, 1800); // 1.8 second try-reveal window before auto-transitioning
       }
     }
 
@@ -144,31 +174,43 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
         clearTimeout(timerRef.current);
       }
     };
-  }, [gameState, countdown, latestGestureRef, getRandomBotChoice, triggerConfetti]);
+  }, [gameState, countdown, currentTry, triesHistory, latestGestureRef, getRandomBotChoice, triggerConfetti]);
 
-  const resetScoreboard = useCallback(() => {
-    setScores({ player: 0, bot: 0, draws: 0, rounds: 0 });
+  const resetAllStats = useCallback(() => {
+    setRoundStats({
+      roundsPlayed: 0,
+      roundsWonByPlayer: 0,
+      roundsWonByBot: 0,
+      roundsDrawn: 0
+    });
     setStreak(0);
+    setTriesHistory([]);
+    setCurrentTry(1);
     setGameState(GAME_STATES.IDLE);
     setPlayerGesture(null);
     setBotGesture(null);
-    setRoundResult(null);
+    setTryResult(null);
+    setRoundWinner(null);
   }, []);
 
-  const winPercentage = scores.rounds > 0
-    ? Math.round((scores.player / scores.rounds) * 100)
+  const winPercentage = roundStats.roundsPlayed > 0
+    ? Math.round((roundStats.roundsWonByPlayer / roundStats.roundsPlayed) * 100)
     : 0;
 
   return {
     gameState,
     countdown,
+    currentTry,
+    triesHistory,
+    currentRoundScore,
     playerGesture,
     botGesture,
-    roundResult,
-    scores,
+    tryResult,
+    roundWinner,
+    roundStats,
     streak,
     winPercentage,
-    startRound,
-    resetScoreboard
+    startNewRound,
+    resetAllStats
   };
 }
