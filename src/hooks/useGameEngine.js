@@ -4,9 +4,10 @@ import { GESTURES } from '../utils/gestureClassifier';
 
 export const GAME_STATES = {
   IDLE: 'idle',                 // Waiting for player to click Start Match
-  COUNTDOWN: 'countdown',       // 3, 2, 1 countdown for current try
-  TRY_REVEAL: 'try_reveal',     // Brief pause showing result of try (1 of 3)
-  ROUND_OVER: 'round_over'      // All 3 tries complete, showing final round winner
+  READY: 'ready',               // 3-second "GET READY" preparation period
+  COUNTDOWN: 'countdown',       // 3, 2, 1 gesture lock countdown
+  TRY_REVEAL: 'try_reveal',     // Reveal try result (1 of 3, 2 of 3)
+  ROUND_OVER: 'round_over'      // All 3 tries complete, reveal round winner
 };
 
 export const CHOICES = [GESTURES.ROCK, GESTURES.PAPER, GESTURES.SCISSORS];
@@ -31,6 +32,7 @@ export function determineWinner(playerChoice, botChoice) {
 export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
   const [gameState, setGameState] = useState(GAME_STATES.IDLE);
   const [countdown, setCountdown] = useState(3);
+  const [readyCountdown, setReadyCountdown] = useState(3);
   
   // Try tracking (1, 2, 3)
   const [currentTry, setCurrentTry] = useState(1);
@@ -78,7 +80,7 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     draws: triesHistory.filter(t => t.result === 'draw' || t.result === 'invalid').length
   };
 
-  // Start a new 3-try round
+  // Start a new 3-try round with a 3-second GET READY timer
   const startNewRound = useCallback(async () => {
     if (!cameraActive) {
       await startCamera();
@@ -89,9 +91,30 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     setBotGesture(null);
     setTryResult(null);
     setRoundWinner(null);
-    setCountdown(3);
-    setGameState(GAME_STATES.COUNTDOWN);
+    setReadyCountdown(3);
+    setGameState(GAME_STATES.READY);
   }, [cameraActive, startCamera]);
+
+  // READY countdown timer (3 seconds automatically before gesture capture starts)
+  useEffect(() => {
+    if (gameState === GAME_STATES.READY) {
+      if (readyCountdown > 0) {
+        timerRef.current = setTimeout(() => {
+          setReadyCountdown(prev => prev - 1);
+        }, 1000);
+      } else {
+        // Preparation timer finished -> Begin 3-second play countdown
+        setCountdown(3);
+        setGameState(GAME_STATES.COUNTDOWN);
+      }
+    }
+
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, [gameState, readyCountdown]);
 
   // Main countdown and sequence loop
   useEffect(() => {
@@ -128,16 +151,16 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
         setTriesHistory(updatedHistory);
         setGameState(GAME_STATES.TRY_REVEAL);
 
-        // Check if this was Try 3 or if more tries remain
+        // Pause to show result, then automatically start 3-second READY countdown for next try
         timerRef.current = setTimeout(() => {
           if (currentTry < 3) {
-            // Proceed automatically to next try
             setCurrentTry(prev => prev + 1);
             setPlayerGesture(null);
             setBotGesture(null);
             setTryResult(null);
-            setCountdown(3);
-            setGameState(GAME_STATES.COUNTDOWN);
+            // 3 seconds automatically to get ready for the next try
+            setReadyCountdown(3);
+            setGameState(GAME_STATES.READY);
           } else {
             // All 3 tries complete! Determine overall round winner
             const pWins = updatedHistory.filter(t => t.result === 'win').length;
@@ -165,7 +188,7 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
 
             setGameState(GAME_STATES.ROUND_OVER);
           }
-        }, 1800); // 1.8 second try-reveal window before auto-transitioning
+        }, 1800);
       }
     }
 
@@ -191,6 +214,8 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     setBotGesture(null);
     setTryResult(null);
     setRoundWinner(null);
+    setReadyCountdown(3);
+    setCountdown(3);
   }, []);
 
   const winPercentage = roundStats.roundsPlayed > 0
@@ -200,6 +225,7 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
   return {
     gameState,
     countdown,
+    readyCountdown,
     currentTry,
     triesHistory,
     currentRoundScore,

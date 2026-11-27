@@ -20,13 +20,14 @@ export default function App() {
     startCamera,
     stopCamera
   } = useHandTracker({
-    minConfidence: 0.55,
+    minConfidence: 0.5,
     stableFrames: 3
   });
 
   const {
     gameState,
     countdown,
+    readyCountdown,
     currentTry,
     triesHistory,
     currentRoundScore,
@@ -67,7 +68,7 @@ export default function App() {
             ROCK PAPER SCISSORS
           </h1>
           <p className="text-xs sm:text-sm font-semibold tracking-widest text-sky-400/90 uppercase mt-1">
-            1 ROUND = 3 CONSECUTIVE TRIES (BEST SCORE WINS)
+            1 ROUND = 3 CONSECUTIVE TRIES (WITH 3S GET READY COUNTDOWN)
           </p>
         </header>
 
@@ -116,6 +117,7 @@ export default function App() {
         <GameControls
           gameState={gameState}
           countdown={countdown}
+          readyCountdown={readyCountdown}
           currentTry={currentTry}
           tryResult={tryResult}
           roundWinner={roundWinner}
