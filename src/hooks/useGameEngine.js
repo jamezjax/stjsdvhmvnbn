@@ -3,11 +3,10 @@ import confetti from 'canvas-confetti';
 import { GESTURES } from '../utils/gestureClassifier';
 
 export const GAME_STATES = {
-  IDLE: 'idle',                 // Waiting for player to click Start Match
-  READY: 'ready',               // 3-second "GET READY" preparation period
-  COUNTDOWN: 'countdown',       // 3, 2, 1 gesture lock countdown
-  TRY_REVEAL: 'try_reveal',     // Reveal try result (1 of 3, 2 of 3)
-  ROUND_OVER: 'round_over'      // All 3 tries complete, reveal round winner
+  IDLE: 'idle',                 // Initial state before camera started
+  PLAYING: 'playing',           // Active 3-second countdown for the current try
+  TRY_REVEAL: 'try_reveal',     // Brief 1.2s reveal showing the move and winner
+  ROUND_OVER: 'round_over'      // Finished all 3 tries, showing final round result
 };
 
 export const CHOICES = [GESTURES.ROCK, GESTURES.PAPER, GESTURES.SCISSORS];
@@ -31,15 +30,14 @@ export function determineWinner(playerChoice, botChoice) {
 
 export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
   const [gameState, setGameState] = useState(GAME_STATES.IDLE);
-  const [countdown, setCountdown] = useState(3);
-  const [readyCountdown, setReadyCountdown] = useState(3);
-  const [nextRoundCountdown, setNextRoundCountdown] = useState(4);
+  const [countdown, setCountdown] = useState(3); // Exactly 3 seconds per try
+  const [nextRoundCountdown, setNextRoundCountdown] = useState(3);
   
-  // Try tracking (1, 2, 3)
+  // Try tracking (Try 1, Try 2, Try 3)
   const [currentTry, setCurrentTry] = useState(1);
-  const [triesHistory, setTriesHistory] = useState([]); // Array of { tryNumber, playerGesture, botGesture, result }
+  const [triesHistory, setTriesHistory] = useState([]);
   
-  // Current try displays
+  // Current try results
   const [playerGesture, setPlayerGesture] = useState(null);
   const [botGesture, setBotGesture] = useState(null);
   const [tryResult, setTryResult] = useState(null);
@@ -52,7 +50,6 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     roundsDrawn: 0
   });
 
-  // Final outcome of the 3-try round: 'player' | 'bot' | 'draw'
   const [roundWinner, setRoundWinner] = useState(null);
   const [streak, setStreak] = useState(0);
 
@@ -75,14 +72,13 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     return CHOICES[Math.floor(Math.random() * CHOICES.length)];
   }, []);
 
-  // Calculate current tries score (e.g. Player 2 - Bot 1)
   const currentRoundScore = {
     player: triesHistory.filter(t => t.result === 'win').length,
     bot: triesHistory.filter(t => t.result === 'lose').length,
     draws: triesHistory.filter(t => t.result === 'draw' || t.result === 'invalid').length
   };
 
-  // Start a new 3-try round with a 3-second GET READY timer
+  // Start new round: directly initiates 3-second countdown without asking if ready
   const startNewRound = useCallback(async () => {
     if (!cameraActive) {
       await startCamera();
@@ -90,50 +86,31 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     if (autoNextTimerRef.current) {
       clearTimeout(autoNextTimerRef.current);
     }
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
     setTriesHistory([]);
     setCurrentTry(1);
     setPlayerGesture(null);
     setBotGesture(null);
     setTryResult(null);
     setRoundWinner(null);
-    setReadyCountdown(3);
-    setGameState(GAME_STATES.READY);
+    setCountdown(3);
+    setGameState(GAME_STATES.PLAYING);
   }, [cameraActive, startCamera]);
 
-  // READY countdown timer (3 seconds automatically before gesture capture starts)
+  // Main 3-second countdown loop per try
   useEffect(() => {
-    if (gameState === GAME_STATES.READY) {
-      if (readyCountdown > 0) {
-        timerRef.current = setTimeout(() => {
-          setReadyCountdown(prev => prev - 1);
-        }, 1000);
-      } else {
-        // Preparation timer finished -> Begin 3-second play countdown
-        setCountdown(3);
-        setGameState(GAME_STATES.COUNTDOWN);
-      }
-    }
-
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-    };
-  }, [gameState, readyCountdown]);
-
-  // Main countdown and sequence loop
-  useEffect(() => {
-    if (gameState === GAME_STATES.COUNTDOWN) {
+    if (gameState === GAME_STATES.PLAYING) {
       if (countdown > 0) {
         timerRef.current = setTimeout(() => {
           setCountdown(prev => prev - 1);
         }, 1000);
       } else {
-        // Countdown reached 0: Capture gesture for this try
+        // Countdown reached 0: instantly capture gesture
         const currentData = latestGestureRef.current || {};
         let finalPlayer = currentData.gesture;
 
-        // Fallback to raw gesture if available
         if ((!finalPlayer || finalPlayer === GESTURES.UNKNOWN) && currentData.rawGesture && currentData.rawGesture !== GESTURES.UNKNOWN) {
           finalPlayer = currentData.rawGesture;
         }
@@ -156,18 +133,18 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
         setTriesHistory(updatedHistory);
         setGameState(GAME_STATES.TRY_REVEAL);
 
-        // Pause to show result, then automatically start 3-second READY countdown for next try
+        // Brief 1.2-second reveal, then AUTOMATICALLY move to next try
         timerRef.current = setTimeout(() => {
           if (currentTry < 3) {
+            // Automatically launch next try's 3-second countdown directly
             setCurrentTry(prev => prev + 1);
             setPlayerGesture(null);
             setBotGesture(null);
             setTryResult(null);
-            // 3 seconds automatically to get ready for the next try
-            setReadyCountdown(3);
-            setGameState(GAME_STATES.READY);
+            setCountdown(3);
+            setGameState(GAME_STATES.PLAYING);
           } else {
-            // All 3 tries complete! Determine overall round winner
+            // All 3 tries finished! Calculate round score
             const pWins = updatedHistory.filter(t => t.result === 'win').length;
             const bWins = updatedHistory.filter(t => t.result === 'lose').length;
 
@@ -191,10 +168,10 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
               roundsDrawn: winner === 'draw' ? prev.roundsDrawn + 1 : prev.roundsDrawn
             }));
 
-            setNextRoundCountdown(4);
+            setNextRoundCountdown(3);
             setGameState(GAME_STATES.ROUND_OVER);
           }
-        }, 1600);
+        }, 1200);
       }
     }
 
@@ -205,7 +182,7 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     };
   }, [gameState, countdown, currentTry, triesHistory, latestGestureRef, getRandomBotChoice, triggerConfetti]);
 
-  // Automatic transition to next round after round is over
+  // Automatically start the next 3-try round when round is over
   useEffect(() => {
     if (gameState === GAME_STATES.ROUND_OVER) {
       if (nextRoundCountdown > 0) {
@@ -213,7 +190,6 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
           setNextRoundCountdown(prev => prev - 1);
         }, 1000);
       } else {
-        // Automatically start the next 3-try round!
         startNewRound();
       }
     }
@@ -229,6 +205,9 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     if (autoNextTimerRef.current) {
       clearTimeout(autoNextTimerRef.current);
     }
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
     setRoundStats({
       roundsPlayed: 0,
       roundsWonByPlayer: 0,
@@ -243,9 +222,8 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
     setBotGesture(null);
     setTryResult(null);
     setRoundWinner(null);
-    setReadyCountdown(3);
     setCountdown(3);
-    setNextRoundCountdown(4);
+    setNextRoundCountdown(3);
   }, []);
 
   const winPercentage = roundStats.roundsPlayed > 0
@@ -255,7 +233,6 @@ export function useGameEngine({ latestGestureRef, cameraActive, startCamera }) {
   return {
     gameState,
     countdown,
-    readyCountdown,
     nextRoundCountdown,
     currentTry,
     triesHistory,
