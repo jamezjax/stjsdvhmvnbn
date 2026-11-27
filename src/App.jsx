@@ -35,6 +35,7 @@ export default function App() {
     botGesture,
     tryResult,
     roundWinner,
+    publishedSummary,
     roundStats,
     streak,
     winPercentage,
@@ -68,7 +69,7 @@ export default function App() {
             ROCK PAPER SCISSORS
           </h1>
           <p className="text-xs sm:text-sm font-semibold tracking-widest text-sky-400/90 uppercase mt-1">
-            AUTOMATIC 3 TRIES PER ROUND (3 SECONDS PER TRY)
+            COMPLETE 3 TRIES — OFFICIAL ROUND RESULT PUBLISHED
           </p>
         </header>
 
@@ -122,6 +123,7 @@ export default function App() {
           tryResult={tryResult}
           roundWinner={roundWinner}
           currentRoundScore={currentRoundScore}
+          publishedSummary={publishedSummary}
           cameraActive={cameraActive}
           onStartNewRound={startNewRound}
           onResetAllStats={resetAllStats}

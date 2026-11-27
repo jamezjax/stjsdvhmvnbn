@@ -1,5 +1,6 @@
 import React from 'react';
-import { Play, RotateCcw, Zap, Trophy, ShieldAlert, Award, Hand, Clock } from 'lucide-react';
+import { Play, RotateCcw, Zap, Trophy, ShieldAlert, Award, Hand, Clock, CheckCircle2 } from 'lucide-react';
+import { GestureIcon } from './GestureIcon';
 
 export function GameControls({
   gameState,
@@ -9,6 +10,7 @@ export function GameControls({
   tryResult,
   roundWinner,
   currentRoundScore,
+  publishedSummary,
   cameraActive,
   onStartNewRound,
   onResetAllStats
@@ -18,8 +20,8 @@ export function GameControls({
   const isRoundOver = gameState === 'round_over';
 
   return (
-    <div className="flex flex-col items-center justify-center my-6 w-full max-w-xl">
-      {/* 1. Direct 3-Second Try Countdown (No ready prompt) */}
+    <div className="flex flex-col items-center justify-center my-6 w-full max-w-2xl">
+      {/* 1. Direct 3-Second Try Countdown */}
       {isPlaying && (
         <div className="flex flex-col items-center justify-center animate-bounce-subtle mb-4">
           <div className="flex items-center space-x-1.5 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold uppercase tracking-wider mb-2">
@@ -42,87 +44,117 @@ export function GameControls({
       {isTryReveal && tryResult && (
         <div className="mb-4 animate-scale-up text-center">
           <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1">
-            Try {currentTry} Result:
+            Try {currentTry} of 3 Result:
           </div>
           {tryResult === 'win' && (
             <div className="px-5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold text-lg">
-              ✨ You Won This Try!
+              ✨ You Won Try {currentTry}!
             </div>
           )}
           {tryResult === 'lose' && (
             <div className="px-5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-300 font-bold text-lg">
-              🤖 Bot Won This Try
+              🤖 Bot Won Try {currentTry}
             </div>
           )}
           {tryResult === 'draw' && (
             <div className="px-5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-bold text-lg">
-              🤝 Try is a Draw!
+              🤝 Try {currentTry} is a Draw!
             </div>
           )}
           {tryResult === 'invalid' && (
             <div className="px-5 py-2 rounded-xl bg-slate-800/80 border border-slate-600 text-slate-300 font-semibold text-sm">
-              ⚠️ Hand not detected. Keep hand in frame!
+              ⚠️ Hand not detected. Make sure hand is in frame!
             </div>
           )}
         </div>
       )}
 
-      {/* 3. Final Round Winner Announcement with Auto Next Round Countdown */}
-      {isRoundOver && (
+      {/* 3. OFFICIAL PUBLISHED RESULT (Guaranteed 3 Tries Completed) */}
+      {isRoundOver && publishedSummary && (
         <div className="mb-6 animate-scale-up w-full text-center">
-          {roundWinner === 'player' && (
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-emerald-950/60 to-emerald-900/40 border-2 border-emerald-400/60 shadow-2xl shadow-emerald-500/30 flex flex-col items-center">
-              <div className="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-2">
-                <Trophy className="w-7 h-7" />
-              </div>
-              <h3 className="text-2xl font-black text-white tracking-wider mb-1">
-                YOU WON THE ROUND! 🎉
-              </h3>
-              <p className="text-emerald-300 font-mono font-bold text-sm mb-3">
-                Final Score: Player {currentRoundScore.player} — {currentRoundScore.bot} Bot
-              </p>
-              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 text-xs text-slate-300">
-                <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Next round starting automatically in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
-              </div>
+          <div className="p-5 rounded-2xl glass-card border-2 border-sky-400/50 shadow-2xl bg-slate-900/90 backdrop-blur-lg flex flex-col items-center">
+            {/* Header Badge */}
+            <div className="flex items-center space-x-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-bold uppercase tracking-wider mb-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              <span>3 OF 3 TRIES COMPLETED — OFFICIAL RESULT PUBLISHED</span>
             </div>
-          )}
 
-          {roundWinner === 'bot' && (
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-rose-950/60 to-rose-900/40 border-2 border-rose-400/60 shadow-2xl shadow-rose-500/30 flex flex-col items-center">
-              <div className="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mb-2">
-                <ShieldAlert className="w-7 h-7" />
+            {/* Winner Announcement */}
+            {publishedSummary.winner === 'player' && (
+              <div className="flex flex-col items-center my-2">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-1">
+                  <Trophy className="w-7 h-7" />
+                </div>
+                <h3 className="text-3xl font-black text-emerald-400 tracking-wider">
+                  YOU WON THE ROUND! 🎉
+                </h3>
               </div>
-              <h3 className="text-2xl font-black text-white tracking-wider mb-1">
-                BOT WON THE ROUND!
-              </h3>
-              <p className="text-rose-300 font-mono font-bold text-sm mb-3">
-                Final Score: Bot {currentRoundScore.bot} — {currentRoundScore.player} Player
-              </p>
-              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 text-xs text-slate-300">
-                <Clock className="w-3.5 h-3.5 text-rose-400" />
-                <span>Next round starting automatically in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
-              </div>
-            </div>
-          )}
+            )}
 
-          {roundWinner === 'draw' && (
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-amber-950/60 to-amber-900/40 border-2 border-amber-400/60 shadow-2xl shadow-amber-500/30 flex flex-col items-center">
-              <div className="w-12 h-12 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center mb-2">
-                <Award className="w-7 h-7" />
+            {publishedSummary.winner === 'bot' && (
+              <div className="flex flex-col items-center my-2">
+                <div className="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mb-1">
+                  <ShieldAlert className="w-7 h-7" />
+                </div>
+                <h3 className="text-3xl font-black text-rose-400 tracking-wider">
+                  CYBER BOT WON THE ROUND!
+                </h3>
               </div>
-              <h3 className="text-2xl font-black text-white tracking-wider mb-1">
-                ROUND ENDED IN A DRAW! 🤝
-              </h3>
-              <p className="text-amber-300 font-mono font-bold text-sm mb-3">
-                Final Score: {currentRoundScore.player} — {currentRoundScore.bot}
-              </p>
-              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 text-xs text-slate-300">
-                <Clock className="w-3.5 h-3.5 text-amber-400" />
-                <span>Next round starting automatically in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
+            )}
+
+            {publishedSummary.winner === 'draw' && (
+              <div className="flex flex-col items-center my-2">
+                <div className="w-12 h-12 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center mb-1">
+                  <Award className="w-7 h-7" />
+                </div>
+                <h3 className="text-3xl font-black text-amber-300 tracking-wider">
+                  ROUND ENDED IN A DRAW! 🤝
+                </h3>
               </div>
+            )}
+
+            {/* Final Score Pill */}
+            <div className="px-6 py-1.5 rounded-full bg-slate-950 border border-white/10 text-base font-mono font-bold text-white mb-4">
+              Final Score: <span className="text-sky-400">Player {publishedSummary.playerWins}</span> — <span className="text-indigo-400">{publishedSummary.botWins} Bot</span> ({publishedSummary.draws} draw{publishedSummary.draws !== 1 ? 's' : ''})
             </div>
-          )}
+
+            {/* Complete 3-Try Published Breakdown */}
+            <div className="w-full grid grid-cols-3 gap-3 mb-4">
+              {publishedSummary.tries.map((t) => (
+                <div
+                  key={t.tryNumber}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center ${
+                    t.result === 'win'
+                      ? 'border-emerald-500/50 bg-emerald-950/40 text-emerald-300'
+                      : t.result === 'lose'
+                      ? 'border-rose-500/50 bg-rose-950/40 text-rose-300'
+                      : 'border-amber-500/50 bg-amber-950/40 text-amber-300'
+                  }`}
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wider mb-1">
+                    Try {t.tryNumber}
+                  </span>
+                  <div className="flex items-center space-x-1.5 my-1">
+                    <GestureIcon gesture={t.playerGesture} size={20} />
+                    <span className="text-[10px] text-slate-400">vs</span>
+                    <GestureIcon gesture={t.botGesture} size={20} />
+                  </div>
+                  <span className="text-[10px] font-black uppercase">
+                    {t.result === 'win' && 'You Won'}
+                    {t.result === 'lose' && 'Bot Won'}
+                    {t.result === 'draw' && 'Draw'}
+                    {t.result === 'invalid' && 'No Move'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Next Round Timer Notice */}
+            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-slate-950/80 border border-white/5 text-xs text-slate-300">
+              <Clock className="w-3.5 h-3.5 text-sky-400" />
+              <span>Next 3-try round starting automatically in <strong className="text-white font-mono">{nextRoundCountdown}s</strong></span>
+            </div>
+          </div>
         </div>
       )}
 
@@ -140,7 +172,7 @@ export function GameControls({
           {isRoundOver ? (
             <>
               <Zap className="w-5 h-5 text-amber-300" />
-              <span>START NOW (OR WAIT {nextRoundCountdown}s)</span>
+              <span>START NEXT ROUND NOW (OR WAIT {nextRoundCountdown}s)</span>
             </>
           ) : (
             <>
